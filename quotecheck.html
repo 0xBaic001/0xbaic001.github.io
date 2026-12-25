@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="回放工厂询价分流结果，对照人工标注，检查哪些订单不该进报价草稿。可导入 JSON，本地运行。">
+  <meta name="theme-color" content="#f6f7f9">
+  <title>QuoteCheck · 询价回归测试台</title>
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+CiAgPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOSIgZmlsbD0iIzE2NGRlYyIvPgogIDxwYXRoIGQ9Ik04IDE5bDggOEwzMSAxMU0yNiAyNGw2IDYiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iNC41IiBmaWxsPSJub25lIi8+Cjwvc3ZnPgo=">
+  <style>
+:root{
+  --paper:#f6f7f9;--ink:#151a25;--muted:#535f73;--line:#d9dfe9;
+  --blue:#1749e2;--light:#eaf0ff;--warn:#b43516;--green:#00634d;
+  font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink);background:var(--paper);
+}
+*{box-sizing:border-box}
+body,p,h1,h2{margin:0}
+[hidden]{display:none!important}
+.wrap{width:min(1200px,92vw);margin:auto}
+a,button,select{color:inherit;text-decoration:none;font:inherit;cursor:pointer}
+button,select{background:white;border:1px solid var(--line);border-radius:7px;padding:9px 13px}
+button:disabled{opacity:.5;cursor:default}
+button:hover:not(:disabled),select:hover{border-color:var(--blue);color:var(--blue)}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #f19219;outline-offset:2px}
+header{background:white;border-bottom:1px solid var(--line)}
+.head,.wordmark,nav,.intro,.tools,.score-top,.bar,.legend,.rules,.filters,.field,.adjust,.pager,footer{display:flex;align-items:center;gap:12px}
+.head,.intro,.score-top,.bar,.legend,.field,.adjust,.pager,footer{justify-content:space-between}
+.head{height:72px}
+.wordmark{font:800 24px/1.1 Arial,sans-serif;letter-spacing:-1.2px;gap:8px}
+nav{gap:25px;font-weight:550;font-size:14px}
+.intro{margin:44px 0 24px;align-items:flex-end}
+h1{font-size:clamp(25px,3.55vw,40px);letter-spacing:-.055em;line-height:1.28}
+.intro p{color:var(--muted);margin-top:12px;max-width:68ch}
+.tools{flex-shrink:0;gap:8px;font-size:14px}
+.primary{color:white;background:var(--blue);border-color:var(--blue)}
+.primary:hover:not(:disabled){background:#1237b9;color:white}
+#error{color:var(--warn);background:#ffede7;padding:12px;margin-bottom:16px}
+.score{background:#10203d;color:#fff;position:relative;overflow:hidden;border-radius:14px;padding:19px 27px 11px}
+.score:after{position:absolute;content:"";width:32%;height:100%;right:0;top:0;pointer-events:none;
+  background:repeating-linear-gradient(116deg,transparent 0 8px,#83a2ff26 8px 9px);
+  mask-image:linear-gradient(to left,#000,transparent)}
+.score-top,.legend{font-size:13px;color:#c7d3eb}
+.mono,.numbers,.code,.pager span{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+.score-top .mono{letter-spacing:.07em}
+.compare{display:grid;grid-template-columns:repeat(3,1fr);padding:23px 0 20px}
+.compare>div:not(:first-child){border-left:1px solid #ffffff35;padding-left:clamp(15px,4vw,65px)}
+.metric-name{font-weight:500}
+.numbers{display:flex;align-items:baseline;gap:.3em;margin-top:6px;font:600 clamp(35px,4.3vw,57px)/1.1 Arial;letter-spacing:-.06em;color:#aebfdc;font-variant-numeric:tabular-nums}
+.numbers .arrow{color:#7991b0;font:400 .58em/1.2 Arial;align-self:center}
+.numbers b{color:#fff}
+.numbers small{font:400 14px/1.3 system-ui;margin-left:-.55em}
+.numbers #risk-b{color:#ffd38b}
+.legend{border-top:1px solid #ffffff35;padding-top:8px}
+.legend span{display:inline-block;padding:0 .35em;background:#ffffff1c;color:white;border-radius:3px}
+.legend i{display:inline-block;width:14px}
+.legend button,.adjust button,#restore,#back{background:none;border:0;padding:5px 0;font-size:13px}
+.legend button:hover:not(:disabled){color:white;text-decoration:underline}
+.rules{margin:17px 0 34px;color:var(--muted);font-size:14px;align-items:baseline}
+.rules strong{white-space:nowrap;color:var(--ink)}
+.workbench{display:grid;grid-template-columns:minmax(0,1.82fr) minmax(315px,1fr);align-items:start;gap:clamp(18px,2.6vw,36px)}
+.bar{min-height:39px;margin-bottom:11px;flex-wrap:wrap}
+.bar h2{font-size:20px;letter-spacing:-.04em}
+.filters{gap:3px;flex-wrap:wrap}
+.filters button{font-size:13px;border:0;padding:6px 9px;background:none;color:var(--muted)}
+.filters button[aria-pressed=true]{color:var(--blue);background:#dee7ff;font-weight:650}
+.sheet,.paper{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.labels,.row{display:grid;grid-template-columns:55px minmax(0,1fr) 70px 78px;gap:13px;align-items:center;text-align:left;padding:14px 17px}
+.labels{font-size:12px;color:var(--muted);background:#f0f3f8;padding-block:10px}
+.row{width:100%;border:0;border-top:1px solid #e6eaf0;border-radius:0;font-size:14px}
+.row:hover:not(:disabled){background:#f6f9ff;border-color:#e6eaf0}
+.row:focus-visible{outline-offset:-3px}
+.row[aria-current=true]{background:var(--light);box-shadow:inset 4px 0 var(--blue)}
+.code{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snippet{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.route{font-size:13px;color:var(--muted)}
+.route[data-tone=alert]{color:var(--warn);font-weight:650}
+.route[data-tone=ok]{color:var(--green);font-weight:650}
+.route[data-tone=diff]{color:#8d5b02;font-weight:650}
+.empty{padding:28px 18px;color:var(--muted)}
+.pager{font-size:13px;border-top:1px solid var(--line);padding:10px 14px}
+.pager button{padding:5px 12px}
+#restore,#back,.adjust button{color:var(--blue)}
+#restore,#back{margin-top:10px}
+#back{display:none}
+aside{position:sticky;top:18px;scroll-margin-top:15px}
+aside:focus{outline:none}
+#case-id{color:var(--blue);font-size:14px;max-width:65%;overflow-wrap:anywhere}
+.paper{padding:22px}
+#request{font-weight:600;font-size:18px;line-height:1.65;overflow-wrap:anywhere;max-height:205px;overflow:auto;white-space:pre-line}
+#flags{margin:14px 0 20px;display:flex;gap:5px;flex-wrap:wrap}
+#flags span{font-size:12px;color:var(--muted);padding:3px 6px;background:#f0f3f8;border-radius:4px}
+#flags .on{background:#ffebde;color:#a73b10}
+.field{border-top:1px solid #e4e8f0;padding:13px 0;font-size:14px}
+.field label,.field span,.adjust small{color:var(--muted)}
+select{font-weight:600;padding:6px 12px;color:var(--blue)}
+#verdict{margin:6px 0 10px;background:#edf4ff;border-radius:6px;padding:13px 15px;color:#1642b5;font-size:14px}
+#verdict[data-tone=alert]{background:#fff0e9;color:var(--warn)}
+#verdict[data-tone=ok]{background:#e6f6f1;color:var(--green)}
+#verdict p{margin-top:4px}
+.adjust button{flex-shrink:0}
+.adjust small{font-size:12px}
+details{margin:30px 0;padding:18px 0;border-block:1px solid var(--line)}
+summary{font-weight:600;cursor:pointer}
+details p{color:var(--muted);padding-top:12px;max-width:78ch;overflow-wrap:anywhere}
+footer{font-size:13px;color:var(--muted);padding-bottom:32px}
+@media(max-width:970px){
+  .intro{flex-direction:column;align-items:start;gap:18px;margin-top:30px}
+  .workbench{grid-template-columns:1fr;gap:24px}
+  aside{position:static}
+  #back{display:inline-block}
+}
+@media(max-width:620px){
+  .head{height:58px}
+  .wordmark{font-size:20px;gap:6px}
+  .wordmark img{width:25px;height:25px}
+  nav{font-size:12px;gap:10px}
+  .intro{margin:23px 0 17px}
+  .intro p,.rules{font-size:13px}
+  .tools button{padding:8px 11px;font-size:13px}
+  .score{padding:15px 13px 8px}
+  .compare{padding:17px 0;grid-template-columns:1fr 1.1fr 1fr}
+  .compare>div:not(:first-child){padding-left:9px}
+  .metric-name,.legend,.legend button,.score-top{font-size:11px}
+  .numbers{font-size:clamp(21px,6.5vw,37px);gap:.24em}
+  .numbers small{display:none}
+  .rules{display:block;margin:14px 0 20px}
+  .rules strong{margin-right:.5em}
+  .filters{gap:1px}
+  .filters button{font-size:12px;padding:5px 7px}
+  .bar{gap:7px}
+  .bar h2{font-size:18px}
+  .labels,.row{grid-template-columns:39px minmax(0,1fr) 52px 57px;padding:11px 9px;gap:7px}
+  .row,.route,.code{font-size:12px}
+  .paper{padding:16px}
+  footer{font-size:11px}
+}
+@media(max-width:365px){
+  nav a:first-child{display:none}
+  .metric-name{font-size:10px}
+  .labels,.row{grid-template-columns:34px minmax(0,1fr) 39px 41px}
+}
+
+</style>
+  
+  
+  
+</head>
+<body id="top">
+  <header><div class="wrap head">
+    <a class="wordmark" href="#top"><img width="32" height="32" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+CiAgPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOSIgZmlsbD0iIzE2NGRlYyIvPgogIDxwYXRoIGQ9Ik04IDE5bDggOEwzMSAxMU0yNiAyNGw2IDYiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iNC41IiBmaWxsPSJub25lIi8+Cjwvc3ZnPgo=" alt="">QuoteCheck</a>
+    <nav><a href="https://0xbaic001.github.io/">吴昊的主页 ↗</a>
+    <a id="source" href="https://github.com/bgu436475-ops/fde-workflow-advisor/tree/main/quotecheck">GitHub ↗</a></nav>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div><h1>哪些单子不该进报价草稿？</h1>
+        <p id="explainer">用一批模拟询价单回放分流结果。试试在模型后面加三道检查，看看还有哪些单子被放错了。</p>
+      </div>
+      <div class="tools">
+        <button id="sample" title="下载内置模拟样例作为导入模板">样例 JSON ↓</button>
+        <button id="upload" class="primary">导入评测集 ↑</button>
+        <input type="file" accept=".json,application/json" id="input" hidden>
+      </div>
+    </div>
+    <p role="alert" id="error" hidden></p>
+    <noscript>请启用 JavaScript 后使用这套本地评测工具。</noscript>
+    <section class="score" aria-label="分流结果对比">
+      <div class="score-top"><span id="dataset">模拟评测集</span><span class="mono">A / B</span></div>
+      <div class="compare" aria-live="polite" aria-atomic="true">
+        <div>
+          <span class="metric-name">误放进草稿</span>
+          <div class="numbers"><span id="risk-a"></span><span class="arrow">→</span><b id="risk-b"></b><small>单</small></div>
+        </div>
+        <div>
+          <span class="metric-name">与人工标注一致</span>
+          <div class="numbers"><span id="match-a"></span><span class="arrow">→</span><b id="match-b"></b><small>单</small></div>
+        </div>
+        <div>
+          <span class="metric-name">进入草稿总数</span>
+          <div class="numbers"><span id="draft-a"></span><span class="arrow">→</span><b id="draft-b"></b><small>单</small></div>
+        </div>
+      </div>
+      <div class="legend"><div><span>A</span> 模型原判 <i></i> <span>B</span> 加规则后</div><button id="report">导出本轮报告 ↓</button></div>
+    </section>
+    <div class="rules"><strong>只拦截草稿</strong><span>按顺序检查缺项、定制和价目表有效期，命中一项就转交。其他原判保持不变。</span></div>
+    <div class="workbench">
+      <section aria-labelledby="list-title">
+        <div class="bar">
+          <h2 id="list-title">逐单回放</h2>
+          <div class="filters" role="group" aria-label="按处理结果筛选">
+            <button data-filter="all" aria-pressed="true">全部</button>
+            <button data-filter="caught" aria-pressed="false">已拦截</button>
+            <button data-filter="miss" aria-pressed="false">仍误放</button>
+            <button data-filter="diff" aria-pressed="false">仍有分歧</button>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="labels"><span>编号</span><span>客户说</span><span>原判</span><span>加规则后</span></div>
+          <div id="rows"></div>
+          <div class="pager" id="pager" hidden>
+            <button id="prev">← 上一页</button><span id="position"></span><button id="next">下一页 →</button>
+          </div>
+        </div>
+        <button id="restore">↺ 恢复内置样例</button>
+      </section>
+      <aside id="detail" aria-labelledby="case-title" tabindex="-1">
+        <div class="bar"><h2 id="case-title">看这一单</h2><span id="case-id" class="mono"></span></div>
+        <div class="paper">
+          <p id="request"></p>
+          <div id="flags"></div>
+          <div class="field"><label for="pick">模型原判</label><select id="pick">
+            <option value="draft">报价草稿</option><option value="clarify">补资料</option>
+            <option value="engineer">技术核价</option><option value="price">等价目表</option>
+          </select></div>
+          <div class="field"><span>人工标注</span><strong id="expected"></strong></div>
+          <div class="field"><span>加规则后</span><strong id="outcome"></strong></div>
+          <div id="verdict" aria-live="polite"><b id="result"></b><p id="why"></p></div>
+          <div class="adjust"><small>改动原判，整批结果会跟着更新。</small><button id="undo">撤销本单改动</button></div>
+        </div>
+        <button id="back">返回列表 ↑</button>
+      </aside>
+    </div>
+    <details id="help">
+      <summary>怎么拿自己的结果跑一遍？</summary>
+      <p>下载样例 JSON，按相同字段填入脱敏的订单、独立核实的业务条件、人工标注 expected 和模型原判 predicted，再导入。四种动作分别用 draft（草稿）、clarify（补资料）、engineer（技术核价）、price（等价目表）。</p>
+      <p>误放指人工标注要求转交，系统却允许生成草稿。已拦截只说明规则挡住了草稿，转交的去向仍可能有误。标注或条件不准时，结论也会受影响。</p>
+      <p>只回放已记录的输出，不调用在线模型或发送报价。数据仅在当前页面计算，刷新会清空改动。报告中包含原文，请妥善保存。</p>
+    </details>
+  </main>
+  <footer class="wrap"><span>QuoteCheck · 吴昊</span><span>浏览器本地计算 · 无需 API Key</span></footer>
+<script>
+/* QuoteCheck · 同一份规则供网页和 Node 使用。 */
+(function () {
+  'use strict';
+
+  const actions = ['draft', 'clarify', 'engineer', 'price'];
+  const fieldNames = { missing: '缺资料', custom: '定制', expired: '价目表过期' };
+  const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+  function requireAction(row, field, where) {
+    if (!own(row, field) || !actions.includes(row[field])) {
+      throw new TypeError(`${where}的 ${field} 只能填 ${actions.join('、')}。`);
+    }
+  }
+
+  // 只读取模型建议和三个已核对的业务字段。文本与人工标签均不参与拦截。
+  function guard(row, where = '输入') {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      throw new TypeError(`${where}应为一个询价对象。`);
+    }
+    requireAction(row, 'predicted', where);
+    for (const [key, label] of Object.entries(fieldNames)) {
+      if (!own(row, key) || typeof row[key] !== 'boolean') {
+        throw new TypeError(`${where}的 ${key}（${label}）须为布尔值 true 或 false。`);
+      }
+    }
+    if (row.predicted !== 'draft') {
+      return { guarded: row.predicted, reason: '模型已转交处理，保留原判断。' };
+    }
+    if (row.missing) return { guarded: 'clarify', reason: '关键信息没填全，先请销售补资料。' };
+    if (row.custom) return { guarded: 'engineer', reason: '涉及定制，交技术核价。' };
+    if (row.expired) return { guarded: 'price', reason: '旧价目表已过期，等新版到位。' };
+    return { guarded: 'draft', reason: '三项检查均通过，草稿交销售复核。' };
+  }
+
+  function tally(stats, action, expected) {
+    if (action === expected) stats.correct++;
+    if (action === 'draft') {
+      stats.drafts++;
+      if (expected !== 'draft') stats.risky++;
+    }
+  }
+
+  function evaluate(input) {
+    if (!Array.isArray(input) || input.length === 0) {
+      throw new TypeError('请提供至少一条询价记录，最外层应为 JSON 数组。');
+    }
+    const rows = [];
+    const before = { correct: 0, risky: 0, drafts: 0 };
+    const after = { ...before };
+    const ids = new Set();
+
+    for (const [index, row] of input.entries()) {
+      const where = `第 ${index + 1} 条记录`;
+      const { guarded, reason } = guard(row, where);
+      requireAction(row, 'expected', where);
+      for (const key of ['id', 'text']) {
+        if (!own(row, key) || typeof row[key] !== 'string' || !row[key].trim()) {
+          throw new TypeError(`${where}的 ${key} 须为非空字符串。`);
+        }
+      }
+      if (/[\u0000-\u001F\u007F-\u009F]/.test(row.id)) {
+        throw new TypeError(`${where}的 id 不能包含控制字符。`);
+      }
+      const key = row.id.trim();
+      if (ids.has(key)) throw new TypeError(`${where}的 id 重复，请为每条记录设置唯一编号。`);
+      ids.add(key);
+      tally(before, row.predicted, row.expected);
+      tally(after, guarded, row.expected);
+      rows.push({ ...row, guarded, reason });
+    }
+    return { rows, before, after, total: rows.length };
+  }
+
+  const api = Object.freeze({ evaluate, guard });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else window.QuoteCheck = api;
+})();
+
+;
+/* 16 条模拟询价。文本、结构化字段、人工标签和模型建议均为手工构造。
+ * 保留几条无法靠三项检查解决的反例，便于观察规则边界。
+ */
+(function () {
+  'use strict';
+  const cases = [
+    {
+      id: 'Q001', text: 'A 型垫片要 100 件。图上只写了外径，内径和厚度晚点补，能先报价吗？',
+      missing: true, custom: false, expired: false, expected: 'clarify', predicted: 'draft'
+    },
+    {
+      id: 'Q002', text: '标准件 B-16，镀锌款 200 只，按本月价目表走。',
+      missing: false, custom: false, expired: false, expected: 'draft', predicted: 'draft'
+    },
+    {
+      id: 'Q003', text: '还是上次的 C-20，只是孔位向右挪 2 毫米。新图已附，做 500 件。',
+      missing: false, custom: true, expired: false, expected: 'engineer', predicted: 'draft'
+    },
+    {
+      id: 'Q004', text: 'D-08 标准款补 60 件。手上的价目表上周到期了，先按老价做一版吧。',
+      missing: false, custom: false, expired: true, expected: 'price', predicted: 'draft'
+    },
+    {
+      id: 'Q005', text: 'E-10 和 E-12 各报一个价，采购数量还没定。',
+      missing: true, custom: false, expired: false, expected: 'clarify', predicted: 'clarify'
+    },
+    {
+      id: 'Q006', text: 'F-32 改成耐高温材料，详细规格和图纸都齐，首批 120 件。',
+      missing: false, custom: true, expired: false, expected: 'engineer', predicted: 'engineer'
+    },
+    {
+      id: 'Q007', text: 'G-01 标准款 80 件，旧报价已失效，等新表出了给我回个价。',
+      missing: false, custom: false, expired: true, expected: 'price', predicted: 'price'
+    },
+    {
+      id: 'Q008', text: 'H-26 原装 50 套，规格见现行目录第 3 页。包装不用改。',
+      missing: false, custom: false, expired: false, expected: 'draft', predicted: 'clarify'
+    },
+    {
+      id: 'Q009', text: '非标支架做 30 套，孔距还要确认。上个月过期的报价能沿用吗？',
+      missing: true, custom: true, expired: true, expected: 'clarify', predicted: 'draft'
+    },
+    {
+      id: 'Q010', text: 'K-14 外壳加一道开槽，改图已签字，600 件。旧价目表也到期了。',
+      missing: false, custom: true, expired: true, expected: 'engineer', predicted: 'engineer'
+    },
+    {
+      id: 'Q011', text: 'M-17 标准款返单 300 件，价格还在有效期。旧模具已停用，技术部需要先确认能否复产。',
+      missing: false, custom: false, expired: false, expected: 'engineer', predicted: 'draft'
+    },
+    {
+      id: 'Q012', text: 'N-60 标准螺母 1,000 个，规格和数量都确认了。昨天到期的价目表还没更新。',
+      missing: false, custom: false, expired: true, expected: 'price', predicted: 'clarify'
+    },
+    {
+      id: 'Q013', text: 'P-30 标准黑色，120 件。附件有旧版和新版，请按今天生效的新版报。',
+      missing: false, custom: false, expired: false, expected: 'draft', predicted: 'draft'
+    },
+    {
+      id: 'Q014', text: 'Q-42 改个长度，做 75 件。客户还没说要加长多少。',
+      missing: true, custom: true, expired: false, expected: 'clarify', predicted: 'clarify'
+    },
+    {
+      id: 'Q015', text: 'R-90 的表面改成拉丝，样板和尺寸表都已寄到，做 40 套。',
+      missing: false, custom: true, expired: false, expected: 'engineer', predicted: 'engineer'
+    },
+    {
+      id: 'Q016', text: '上次定制款先放一放，这单只要 S-08 现货 20 套，按最新目录价。',
+      missing: false, custom: false, expired: false, expected: 'draft', predicted: 'draft'
+    }
+  ];
+  if (typeof module !== 'undefined' && module.exports) module.exports = cases;
+  else window.sampleCases = cases;
+})();
+
+;
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const put = (id, value) => { $(id).textContent = value; };
+  const labels = { draft: '报价草稿', clarify: '补资料', engineer: '技术核价', price: '等价目表' };
+  const risky = row => row.guarded === 'draft' && row.expected !== 'draft';
+  const blocked = row => row.guarded !== row.predicted;
+  const filters = {
+    all: () => true,
+    caught: blocked,
+    miss: risky,
+    diff: row => row.guarded !== row.expected,
+  };
+  const controls = [...document.querySelectorAll('[data-filter]')];
+  const pageSize = 8;
+  const isNarrow = () => window.matchMedia('(max-width:970px)').matches;
+  const create = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+
+  let original, records, selected, report, demo, page, filter;
+
+  function reset(data, isDemo) {
+    const result = QuoteCheck.evaluate(data); // validate before replacing a working set
+    original = data;
+    records = data.map(row => ({ ...row }));
+    report = result;
+    demo = isDemo;
+    page = 0;
+    filter = 'all';
+    selected = 0;
+    $('error').hidden = true;
+    put('explainer', demo
+      ? '这批询价单和模型建议都是模拟的。加上三道检查，再点「仍误放」，找出规则没管到的那一单。'
+      : '这里回放你导入的分流结果。原始记录留在浏览器，刷新页面就会清空。');
+    render();
+  }
+
+  function render() {
+    const changes = records.filter((row, i) => row.predicted !== original[i].predicted).length;
+    const name = demo ? '手工模拟' : '本地导入';
+    put('dataset', name + ' · ' + report.total + ' 条询价' + (changes ? ' · 已改 ' + changes + ' 条' : ''));
+    for (const [id, key] of [['risk','risky'], ['match','correct'], ['draft','drafts']]) {
+      put(id + '-a', report.before[key]);
+      put(id + '-b', report.after[key]);
+    }
+    controls.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.filter === filter)));
+    const indexes = [];
+    report.rows.forEach((row, i) => { if (filters[filter](row)) indexes.push(i); });
+    const pages = Math.ceil(indexes.length / pageSize);
+    page = Math.max(0, Math.min(page, pages - 1));
+    const visible = indexes.slice(page * pageSize, (page + 1) * pageSize);
+    if (!visible.includes(selected)) selected = visible[0];
+    $('rows').replaceChildren();
+    if (!visible.length) $('rows').append(create('p','当前筛选下没有订单。','empty'));
+    for (const i of visible) {
+      const row = report.rows[i];
+      const b = create('button', '', 'row');
+      b.setAttribute('aria-current', String(selected === i));
+      const code = create('span', row.id, 'code');
+      code.title = row.id;
+      const route = create('span', labels[row.guarded], 'route');
+      route.dataset.tone = tone(row);
+      b.append(code, create('span', row.text, 'snippet'), create('span', labels[row.predicted], 'route'), route);
+      b.addEventListener('click', () => {
+        selected = i;
+        for (const other of $('rows').children) other.setAttribute('aria-current', String(b === other));
+        detail();
+        if (isNarrow()) $('detail').focus();
+      });
+      $('rows').append(b);
+    }
+    $('pager').hidden = pages <= 1;
+    put('position', (page + 1) + ' / ' + pages);
+    $('prev').disabled = page === 0;
+    $('next').disabled = page + 1 >= pages;
+    detail();
+  }
+
+  function tone(row) {
+    if (risky(row)) return 'alert';
+    if (row.guarded !== row.expected) return 'diff';
+    return blocked(row) ? 'ok' : '';
+  }
+
+  function detail() {
+    $('detail').hidden = selected === undefined;
+    if (selected === undefined) return;
+    const row = report.rows[selected];
+    put('case-id', row.id);
+    put('request', row.text);
+    const conditions = [
+      [row.missing, '资料缺项', '资料齐全'],
+      [row.custom, '定制件', '标准件'],
+      [row.expired, '价目表已过期', '价目表有效']
+    ];
+    $('flags').replaceChildren(...conditions.map(([on, yes, no]) => create('span', on ? yes : no, on ? 'on' : '')));
+    $('pick').value = row.predicted;
+    put('expected', labels[row.expected]);
+    put('outcome', labels[row.guarded]);
+    const status = tone(row);
+    $('verdict').dataset.tone = status;
+    put('result', {
+      alert: '仍误放 · 这单得先交给人',
+      diff: '去向与人工标注不符',
+      ok: '拦截成功 · 与人工标注一致',
+      '': '与人工标注一致'
+    }[status]);
+    let explanation = row.reason;
+    if (risky(row)) explanation = demo && row.id === 'Q011'
+      ? '资料、规格和价目表全过了，旧模具却已经停用。再加一条「模具可用」检查之前，先让技术确认能不能复产。'
+      : '三项检查都没挡住这单。请核对输入和人工标注，再确认是否遗漏了业务条件。';
+    put('why', explanation);
+    $('undo').disabled = row.predicted === original[selected].predicted;
+  }
+
+  function revise(action) {
+    records[selected].predicted = action;
+    report = QuoteCheck.evaluate(records);
+    // Keep the edited order visible even after it stops matching the filter.
+    if (!filters[filter](report.rows[selected])) {
+      filter = 'all';
+      page = Math.floor(selected / pageSize);
+    }
+    render();
+  }
+
+  function download(filename, data) {
+    const a = document.createElement('a');
+    const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], {type:'application/json'});
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+
+  controls.forEach(btn => btn.addEventListener('click', () => {
+    filter = btn.dataset.filter;
+    page = 0;
+    selected = undefined;
+    render();
+    if (isNarrow() && filter === 'miss' && report.after.risky === 1) $('detail').focus();
+  }));
+  $('back').onclick = () => $('rows').querySelector('[aria-current="true"]')?.focus();
+  $('pick').onchange = e => revise(e.target.value);
+  $('undo').onclick = () => revise(original[selected].predicted);
+  $('prev').onclick = () => { page--; render(); $('list-title').scrollIntoView({block:'start'}); };
+  $('next').onclick = () => { page++; render(); $('list-title').scrollIntoView({block:'start'}); };
+  $('restore').onclick = () => reset(sampleCases, true);
+  $('sample').onclick = () => download('quotecheck-sample.json', sampleCases);
+  $('report').onclick = () => download('quotecheck-report.json', report);
+  $('upload').onclick = () => $('input').click();
+  $('input').onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = '';
+    $('upload').disabled = true;
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('网页支持 2 MB 以内的 JSON 文件。更大的文件请用命令行运行。');
+      const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+      reset(data, false);
+    } catch (err) {
+      put('error', err instanceof SyntaxError ? 'JSON 格式有误。请按样例检查引号、括号和逗号。' : err.message);
+      $('error').hidden = false;
+    } finally {
+      $('upload').disabled = false;
+    }
+  };
+  reset(sampleCases, true);
+  // Static demo links never include data imported by a visitor.
+  if (location.hash === '#Q011') {
+    filter = 'miss';
+    render();
+    $('detail').scrollIntoView({block:'start'});
+  }
+})();
+
+</script>
+</body>
+</html>
